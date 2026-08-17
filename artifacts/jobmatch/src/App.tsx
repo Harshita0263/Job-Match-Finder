@@ -6,6 +6,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import NotFound from '@/pages/not-found';
 import Home from '@/pages/home';
 import JobDetail from '@/pages/job-detail';
+import JobResults from '@/pages/job-results';
 import {
   Route,
   Switch,
@@ -22,6 +23,7 @@ function Router() {
     <RoutedErrorBoundary>
       <Switch>
         <Route path="/" component={Home} />
+        <Route path="/job-results" component={JobResults} />
         <Route path="/jobs/:id" component={JobDetail} />
         <Route component={NotFound} />
       </Switch>
