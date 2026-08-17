@@ -1,0 +1,1 @@
+- [OpenAPI and Zod compatibility](openapi-zod-compatibility.md) — current codegen can emit Zod 4 helpers, so contracts must account for the installed Zod 3 runtime.

@@ -10,6 +10,10 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: jobs
+    description: Job discovery and matching operations
+  - name: sources
+    description: Job source operations
 paths:
   /healthz:
     get:
@@ -24,6 +28,69 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /jobs/search:
+    post:
+      operationId: searchJobs
+      tags: [jobs]
+      summary: Search and rank jobs
+      description: Searches the available job feed and ranks openings against a person's interests, skills, experience, location, and work preferences.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobSearchInput"
+      responses:
+        "200":
+          description: Ranked job results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobSearchResult"
+        "400":
+          description: Invalid search request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /jobs/{id}:
+    get:
+      operationId: getJob
+      tags: [jobs]
+      summary: Get a job and its match details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Job detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "404":
+          description: Job not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /sources:
+    get:
+      operationId: listJobSources
+      tags: [sources]
+      summary: List available job sources
+      responses:
+        "200":
+          description: Job sources with opening counts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/JobSource"
 components:
   schemas:
     HealthStatus:
@@ -33,4 +100,151 @@ components:
           type: string
       required:
         - status
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+    JobSearchInput:
+      type: object
+      properties:
+        query:
+          type: string
+          description: Job title, role, or keyword search
+        interests:
+          type: array
+          items:
+            type: string
+        skills:
+          type: array
+          items:
+            type: string
+        experienceYears:
+          type: number
+          minimum: 0
+          maximum: 50
+        location:
+          type: string
+        workMode:
+          type: string
+          enum: [any, remote, hybrid, onsite]
+        experienceLevel:
+          type: string
+          enum: [any, internship, entry, mid, senior, lead]
+        sources:
+          type: array
+          items:
+            type: string
+        minSalary:
+          type: number
+          minimum: 0
+        sort:
+          type: string
+          enum: [best-match, newest, salary-high]
+      required: []
+    JobSearchResult:
+      type: object
+      properties:
+        jobs:
+          type: array
+          items:
+            $ref: "#/components/schemas/Job"
+        total:
+          type: number
+        averageMatch:
+          type: number
+        sourceCounts:
+          type: array
+          items:
+            $ref: "#/components/schemas/SourceCount"
+        searchedAt:
+          type: string
+          format: date-time
+      required: [jobs, total, averageMatch, sourceCounts, searchedAt]
+    Job:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        company:
+          type: string
+        companyInitials:
+          type: string
+        location:
+          type: string
+        workMode:
+          type: string
+          enum: [remote, hybrid, onsite]
+        experienceLevel:
+          type: string
+          enum: [internship, entry, mid, senior, lead]
+        salaryMin:
+          type: number
+        salaryMax:
+          type: number
+        salaryCurrency:
+          type: string
+        source:
+          type: string
+        sourceLabel:
+          type: string
+        sourceUrl:
+          type: string
+        postedDaysAgo:
+          type: number
+        employmentType:
+          type: string
+          enum: [full-time, part-time, contract, internship]
+        description:
+          type: string
+        skills:
+          type: array
+          items:
+            type: string
+        matchScore:
+          type: number
+          minimum: 0
+          maximum: 100
+        hireChance:
+          type: number
+          minimum: 0
+          maximum: 100
+        matchLabel:
+          type: string
+          enum: [strong, good, fair, stretch]
+        matchReasons:
+          type: array
+          items:
+            type: string
+        gaps:
+          type: array
+          items:
+            type: string
+      required: [id, title, company, companyInitials, location, workMode, experienceLevel, salaryMin, salaryMax, salaryCurrency, source, sourceLabel, sourceUrl, postedDaysAgo, employmentType, description, skills, matchScore, hireChance, matchLabel, matchReasons, gaps]
+    JobSource:
+      type: object
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        color:
+          type: string
+        openingCount:
+          type: number
+      required: [id, label, color, openingCount]
+    SourceCount:
+      type: object
+      properties:
+        source:
+          type: string
+        label:
+          type: string
+        count:
+          type: number
+      required: [source, label, count]
 

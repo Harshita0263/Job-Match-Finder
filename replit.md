@@ -1,6 +1,6 @@
-# [Project name]
+# JobMatch
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+JobMatch helps people discover relevant openings across multiple job sources and understand why each role may or may not be a strong fit.
 
 ## Run & Operate
 
@@ -22,23 +22,37 @@ _Replace the heading above with the project's name, and this line with one sente
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `artifacts/jobmatch/src/App.tsx` — frontend routes and app shell
+- `artifacts/jobmatch/src/pages/home.tsx` — search and ranked results experience
+- `artifacts/jobmatch/src/pages/job-detail.tsx` — job detail and match explanation
+- `artifacts/jobmatch/src/components/jobmatch-ui.tsx` — shared JobMatch UI components
+- `artifacts/api-server/src/routes/jobs.ts` — search, scoring, job detail, and source endpoints
+- `artifacts/api-server/src/routes/job-data.ts` — curated multi-source job feed
+- `lib/api-spec/openapi.yaml` — source of truth for API contracts
+- `artifacts/jobmatch/src/index.css` — JobMatch visual tokens and global styles
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- Search and match scoring happen on the API server so the score logic is consistent for every client.
+- Each result includes match reasons and skill gaps instead of presenting the hiring estimate as a black box.
+- The first release uses a curated multi-source feed with source metadata so the UX works before live job-board connectors are added.
+- The frontend consumes generated React Query hooks from the OpenAPI contract.
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+- Search by role, interests, skills, location, experience, work style, salary, source, and sort order.
+- Rank openings with a match score and estimated hiring chance.
+- Explain strengths and gaps for every opening.
+- Browse jobs by source and open an external application handoff.
 
 ## User preferences
 
-_Populate as you build — explicit user instructions worth remembering across sessions._
+- Prefer a warm, human career-search experience over a generic admin dashboard.
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- Re-run `pnpm --filter @workspace/api-spec run codegen` after any OpenAPI change.
+- Use the managed workflows for preview; the web app requires the workflow-provided `PORT` and `BASE_PATH`.
 
 ## Pointers
 
