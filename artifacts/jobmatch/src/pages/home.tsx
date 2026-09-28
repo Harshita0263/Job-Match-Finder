@@ -26,6 +26,8 @@ export default function Home() {
     window.sessionStorage.setItem('jobmatch-demo-search', JSON.stringify({
       skills: payload.skills ?? [],
       interests: payload.interests ?? [],
+      role: payload.query ?? '',
+      location: payload.location ?? '',
     }));
     navigate('/job-results');
   };

@@ -40,7 +40,7 @@ JobMatch helps people discover relevant openings across multiple job sources and
 - The first release uses a curated multi-source feed with source metadata so the UX works before live job-board connectors are added.
 - The frontend consumes generated React Query hooks from the OpenAPI contract.
 - The live provider boundary is server-only; the frontend never receives provider credentials.
-- `GET /api/jobs/live-search` accepts `role`, `location`, and `jobType` and returns an explicit demo-fallback status until an official provider adapter is connected.
+- `GET /api/jobs/live-search` accepts `role`, `location`, and `jobType`, queries TheirStack, and returns an explicit demo-fallback status when live data is unavailable or empty.
 
 ## Product
 

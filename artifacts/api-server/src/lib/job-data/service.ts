@@ -28,11 +28,22 @@ export async function searchJobData(
 
   try {
     const provider = new ConfiguredJobDataProvider(jobDataConfig);
+    const jobs = await provider.search(params);
+    if (jobs.length > 0) {
+      return {
+        jobs,
+        provider: provider.name,
+        fallback: false,
+        message: "Results returned by TheirStack.",
+      };
+    }
+
     return {
-      jobs: await provider.search(params),
+      jobs: await fallbackProvider.search(params),
       provider: provider.name,
-      fallback: false,
-      message: "Results returned by the configured job-data provider.",
+      fallback: true,
+      message:
+        "TheirStack returned no matching openings. Showing the demo fallback.",
     };
   } catch (error) {
     logger.warn(
@@ -47,7 +58,7 @@ export async function searchJobData(
       provider: fallbackProvider.name,
       fallback: true,
       message:
-        "The configured job-data provider is not ready yet. Showing the demo fallback.",
+        "TheirStack is temporarily unavailable. Showing the demo fallback.",
     };
   }
 }

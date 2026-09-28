@@ -1,5 +1,6 @@
 import { ArrowLeft, ArrowUpRight, BriefcaseBusiness, Check, Clock3, MapPin } from 'lucide-react';
 import { Link } from 'wouter';
+import { getSearchLiveJobsQueryKey, useSearchLiveJobs } from '@workspace/api-client-react';
 import { AppHeader } from '@/components/jobmatch-ui';
 
 type DemoJob = {
@@ -76,10 +77,36 @@ function getMatchPercentage(job: DemoJob, inputs: string[]) {
 export default function JobResults() {
   const savedSearch = readSavedSearch();
   const inputs = [...savedSearch.skills, ...savedSearch.interests];
-  const jobs = demoJobs.map((job) => ({
-    ...job,
-    matchPercentage: getMatchPercentage(job, inputs),
-  }));
+  const hasSavedSearch = Boolean(savedSearch.role || savedSearch.location || inputs.length);
+  const liveSearchParams = {
+    role: savedSearch.role || undefined,
+    location: savedSearch.location || undefined,
+  };
+  const liveSearch = useSearchLiveJobs(liveSearchParams, {
+    query: {
+      queryKey: getSearchLiveJobsQueryKey(liveSearchParams),
+      enabled: hasSavedSearch,
+    },
+  });
+  const showLiveJobs = Boolean(liveSearch.data && !liveSearch.data.fallback);
+  const jobs = showLiveJobs
+    ? (liveSearch.data?.jobs ?? []).map((job) => ({
+        id: job.id,
+        title: job.title,
+        company: job.company,
+        location: job.location,
+        workMode: job.workMode,
+        skills: job.skills,
+        matchPercentage: Math.round(job.matchScore),
+        isLive: true,
+        sourceUrl: job.sourceUrl,
+      }))
+    : demoJobs.map((job) => ({
+        ...job,
+        matchPercentage: getMatchPercentage(job, inputs),
+        isLive: false,
+        sourceUrl: '',
+      }));
 
   return (
     <div className="job-shell noise min-h-[100dvh]">
@@ -106,14 +133,16 @@ export default function JobResults() {
                 Job Results
               </h1>
               <p className="mt-4 max-w-xl text-sm leading-6 text-muted-foreground">
-                Five example roles ranked against the skills and interests you entered.
+                {showLiveJobs
+                  ? `${jobs.length} live openings ranked against your search.`
+                  : 'Five example roles ranked against the skills and interests you entered.'}
               </p>
             </div>
             <span
               className="inline-flex w-fit items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-[.14em] text-primary"
-              data-testid="badge-demo-jobs"
+              data-testid="badge-job-source"
             >
-              <span className="size-2 rounded-full bg-primary" /> Demo Jobs
+              <span className="size-2 rounded-full bg-primary" /> {showLiveJobs ? 'Live openings' : 'Demo Jobs'}
             </span>
           </div>
         </section>
@@ -139,7 +168,7 @@ export default function JobResults() {
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                     <div>
                       <p className="mb-1 font-mono text-[10px] uppercase tracking-[.16em] text-muted-foreground">
-                        0{index + 1} · Demo Job
+                        0{index + 1} · {job.isLive ? 'Live opening' : 'Demo Job'}
                       </p>
                       <h2
                         className="font-serif text-2xl font-semibold tracking-[-.03em] group-hover:text-primary"
@@ -178,7 +207,7 @@ export default function JobResults() {
                       <BriefcaseBusiness className="size-3.5" /> {job.workMode === 'onsite' ? 'On-site' : job.workMode}
                     </span>
                     <span className="inline-flex items-center gap-1.5">
-                      <Clock3 className="size-3.5" /> Example opening
+                      <Clock3 className="size-3.5" /> {job.isLive ? 'TheirStack listing' : 'Example opening'}
                     </span>
                   </div>
 
@@ -210,20 +239,34 @@ export default function JobResults() {
                     </div>
                   </div>
                 </div>
-                <Link
-                  href={`/jobs/${job.id}`}
-                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:mt-1"
-                  data-testid={`button-view-job-${job.id}`}
-                >
-                  View Job <ArrowUpRight className="size-4" />
-                </Link>
+                {job.isLive ? (
+                  <a
+                    href={job.sourceUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:mt-1"
+                    data-testid={`button-view-job-${job.id}`}
+                  >
+                    View Job <ArrowUpRight className="size-4" />
+                  </a>
+                ) : (
+                  <Link
+                    href={`/jobs/${job.id}`}
+                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:mt-1"
+                    data-testid={`button-view-job-${job.id}`}
+                  >
+                    View Job <ArrowUpRight className="size-4" />
+                  </Link>
+                )}
               </div>
             </article>
           ))}
         </section>
 
         <p className="reveal reveal-delay-2 mt-8 text-center text-xs leading-5 text-muted-foreground">
-          Demo Jobs are example listings for this first version. Match percentages are directional estimates based on your entered skills and interests.
+          {showLiveJobs
+            ? 'Live openings are sourced from TheirStack. Match percentages are directional estimates based on your search.'
+            : 'Demo Jobs are example listings for this first version. Match percentages are directional estimates based on your entered skills and interests.'}
         </p>
       </main>
     </div>
@@ -231,16 +274,18 @@ export default function JobResults() {
 }
 
 function readSavedSearch() {
-  if (typeof window === 'undefined') return { skills: [] as string[], interests: [] as string[] };
+  if (typeof window === 'undefined') return { skills: [] as string[], interests: [], role: '', location: '' };
   try {
     const raw = window.sessionStorage.getItem('jobmatch-demo-search');
-    if (!raw) return { skills: [], interests: [] };
-    const parsed = JSON.parse(raw) as { skills?: unknown; interests?: unknown };
+    if (!raw) return { skills: [], interests: [], role: '', location: '' };
+    const parsed = JSON.parse(raw) as { skills?: unknown; interests?: unknown; role?: unknown; location?: unknown };
     return {
       skills: Array.isArray(parsed.skills) ? parsed.skills.filter((value): value is string => typeof value === 'string') : [],
       interests: Array.isArray(parsed.interests) ? parsed.interests.filter((value): value is string => typeof value === 'string') : [],
+      role: typeof parsed.role === 'string' ? parsed.role : '',
+      location: typeof parsed.location === 'string' ? parsed.location : '',
     };
   } catch {
-    return { skills: [], interests: [] };
+    return { skills: [], interests: [], role: '', location: '' };
   }
 }

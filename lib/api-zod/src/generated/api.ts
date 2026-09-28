@@ -86,7 +86,7 @@ export const SearchJobsResponse = zod.object({
 
 
 /**
- * Searches a configured external job-data provider by role or keyword, location, and job type. Returns the demo catalog until a provider adapter is configured.
+ * Searches TheirStack for live job postings by role or keyword, location, and job type. Uses the demo catalog when the provider is unavailable or returns no matches.
  * @summary Search the configured job-data provider
  */
 export const SearchLiveJobsQueryParams = zod.object({
