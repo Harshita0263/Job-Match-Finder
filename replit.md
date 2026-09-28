@@ -28,6 +28,8 @@ JobMatch helps people discover relevant openings across multiple job sources and
 - `artifacts/jobmatch/src/components/jobmatch-ui.tsx` — shared JobMatch UI components
 - `artifacts/api-server/src/routes/jobs.ts` — search, scoring, job detail, and source endpoints
 - `artifacts/api-server/src/routes/job-data.ts` — curated multi-source job feed
+- `artifacts/api-server/src/routes/live-jobs.ts` — provider-ready live search endpoint
+- `artifacts/api-server/src/lib/job-data/` — provider interface, server-only configuration, and demo fallback service
 - `lib/api-spec/openapi.yaml` — source of truth for API contracts
 - `artifacts/jobmatch/src/index.css` — JobMatch visual tokens and global styles
 
@@ -37,6 +39,8 @@ JobMatch helps people discover relevant openings across multiple job sources and
 - Each result includes match reasons and skill gaps instead of presenting the hiring estimate as a black box.
 - The first release uses a curated multi-source feed with source metadata so the UX works before live job-board connectors are added.
 - The frontend consumes generated React Query hooks from the OpenAPI contract.
+- The live provider boundary is server-only; the frontend never receives provider credentials.
+- `GET /api/jobs/live-search` accepts `role`, `location`, and `jobType` and returns an explicit demo-fallback status until an official provider adapter is connected.
 
 ## Product
 
@@ -53,6 +57,7 @@ JobMatch helps people discover relevant openings across multiple job sources and
 
 - Re-run `pnpm --filter @workspace/api-spec run codegen` after any OpenAPI change.
 - Use the managed workflows for preview; the web app requires the workflow-provided `PORT` and `BASE_PATH`.
+- Do not add scraping logic; future live listings must come from an official job-data API through the provider adapter.
 
 ## Pointers
 

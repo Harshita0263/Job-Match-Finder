@@ -53,6 +53,42 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /jobs/live-search:
+    get:
+      operationId: searchLiveJobs
+      tags: [jobs]
+      summary: Search the configured job-data provider
+      description: Searches a configured external job-data provider by role or keyword, location, and job type. Returns the demo catalog until a provider adapter is configured.
+      parameters:
+        - name: role
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: location
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: jobType
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [full-time, part-time, contract, internship]
+      responses:
+        "200":
+          description: Job-data provider results or the demo fallback
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveJobSearchResult"
+        "400":
+          description: Invalid live search parameters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /jobs/{id}:
     get:
       operationId: getJob
@@ -163,6 +199,22 @@ components:
           type: string
           format: date-time
       required: [jobs, total, averageMatch, sourceCounts, searchedAt]
+    LiveJobSearchResult:
+      type: object
+      properties:
+        jobs:
+          type: array
+          items:
+            $ref: "#/components/schemas/Job"
+        total:
+          type: number
+        provider:
+          type: string
+        fallback:
+          type: boolean
+        message:
+          type: string
+      required: [jobs, total, provider, fallback, message]
     Job:
       type: object
       properties:

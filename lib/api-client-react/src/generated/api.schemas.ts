@@ -150,10 +150,34 @@ export interface JobSearchResult {
   searchedAt: string;
 }
 
+export interface LiveJobSearchResult {
+  jobs: Job[];
+  total: number;
+  provider: string;
+  fallback: boolean;
+  message: string;
+}
+
 export interface JobSource {
   id: string;
   label: string;
   color: string;
   openingCount: number;
 }
+
+export type SearchLiveJobsParams = {
+role?: string;
+location?: string;
+jobType?: SearchLiveJobsJobType;
+};
+
+export type SearchLiveJobsJobType = typeof SearchLiveJobsJobType[keyof typeof SearchLiveJobsJobType];
+
+
+export const SearchLiveJobsJobType = {
+  'full-time': 'full-time',
+  'part-time': 'part-time',
+  contract: 'contract',
+  internship: 'internship',
+} as const;
 

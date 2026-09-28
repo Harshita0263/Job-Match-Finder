@@ -25,7 +25,9 @@ import type {
   Job,
   JobSearchInput,
   JobSearchResult,
-  JobSource
+  JobSource,
+  LiveJobSearchResult,
+  SearchLiveJobsParams
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -204,6 +206,91 @@ export const useSearchJobs = <TError = ErrorType<ErrorResponse>,
       > => {
       return useMutation(getSearchJobsMutationOptions(options));
     }
+
+export const getSearchLiveJobsUrl = (params?: SearchLiveJobsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/jobs/live-search?${stringifiedParams}` : `/api/jobs/live-search`
+}
+
+/**
+ * Searches a configured external job-data provider by role or keyword, location, and job type. Returns the demo catalog until a provider adapter is configured.
+ * @summary Search the configured job-data provider
+ */
+export const searchLiveJobs = async (params?: SearchLiveJobsParams, options?: Parameters<typeof customFetch>[1]): Promise<LiveJobSearchResult> => {
+
+  return customFetch<LiveJobSearchResult>(getSearchLiveJobsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getSearchLiveJobsQueryKey = (params?: SearchLiveJobsParams,) => {
+    return [
+    `/api/jobs/live-search`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getSearchLiveJobsQueryOptions = <TData = Awaited<ReturnType<typeof searchLiveJobs>>, TError = ErrorType<ErrorResponse>>(params?: SearchLiveJobsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof searchLiveJobs>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSearchLiveJobsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof searchLiveJobs>>> = ({ signal }) => searchLiveJobs(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof searchLiveJobs>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type SearchLiveJobsQueryResult = NonNullable<Awaited<ReturnType<typeof searchLiveJobs>>>
+export type SearchLiveJobsQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Search the configured job-data provider
+ */
+
+export function useSearchLiveJobs<TData = Awaited<ReturnType<typeof searchLiveJobs>>, TError = ErrorType<ErrorResponse>>(
+ params?: SearchLiveJobsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof searchLiveJobs>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getSearchLiveJobsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetJobUrl = (id: string,) => {
 

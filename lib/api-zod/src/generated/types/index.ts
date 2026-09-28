@@ -19,4 +19,7 @@ export * from './jobSearchInputWorkMode';
 export * from './jobSearchResult';
 export * from './jobSource';
 export * from './jobWorkMode';
+export * from './liveJobSearchResult';
+export * from './searchLiveJobsJobType';
+export * from './searchLiveJobsParams';
 export * from './sourceCount';

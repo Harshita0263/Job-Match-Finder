@@ -1,6 +1,6 @@
-import type { Job } from "@workspace/api-zod";
+import type { CatalogJob } from "../lib/job-data/types";
 
-export type CatalogJob = Omit<Job, "matchScore" | "hireChance" | "matchLabel" | "matchReasons" | "gaps">;
+export type { CatalogJob } from "../lib/job-data/types";
 
 export const jobSources = [
   { id: "linkedin", label: "LinkedIn", color: "#1d4ed8" },

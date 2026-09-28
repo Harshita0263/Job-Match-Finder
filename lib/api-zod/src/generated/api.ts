@@ -86,6 +86,56 @@ export const SearchJobsResponse = zod.object({
 
 
 /**
+ * Searches a configured external job-data provider by role or keyword, location, and job type. Returns the demo catalog until a provider adapter is configured.
+ * @summary Search the configured job-data provider
+ */
+export const SearchLiveJobsQueryParams = zod.object({
+  "role": zod.coerce.string().optional(),
+  "location": zod.coerce.string().optional(),
+  "jobType": zod.enum(['full-time', 'part-time', 'contract', 'internship']).optional()
+})
+
+export const searchLiveJobsResponseJobsItemMatchScoreMin = 0;
+export const searchLiveJobsResponseJobsItemMatchScoreMax = 100;
+
+export const searchLiveJobsResponseJobsItemHireChanceMin = 0;
+export const searchLiveJobsResponseJobsItemHireChanceMax = 100;
+
+
+
+export const SearchLiveJobsResponse = zod.object({
+  "jobs": zod.array(zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "company": zod.string(),
+  "companyInitials": zod.string(),
+  "location": zod.string(),
+  "workMode": zod.enum(['remote', 'hybrid', 'onsite']),
+  "experienceLevel": zod.enum(['internship', 'entry', 'mid', 'senior', 'lead']),
+  "salaryMin": zod.number(),
+  "salaryMax": zod.number(),
+  "salaryCurrency": zod.string(),
+  "source": zod.string(),
+  "sourceLabel": zod.string(),
+  "sourceUrl": zod.string(),
+  "postedDaysAgo": zod.number(),
+  "employmentType": zod.enum(['full-time', 'part-time', 'contract', 'internship']),
+  "description": zod.string(),
+  "skills": zod.array(zod.string()),
+  "matchScore": zod.number().min(searchLiveJobsResponseJobsItemMatchScoreMin).max(searchLiveJobsResponseJobsItemMatchScoreMax),
+  "hireChance": zod.number().min(searchLiveJobsResponseJobsItemHireChanceMin).max(searchLiveJobsResponseJobsItemHireChanceMax),
+  "matchLabel": zod.enum(['strong', 'good', 'fair', 'stretch']),
+  "matchReasons": zod.array(zod.string()),
+  "gaps": zod.array(zod.string())
+})),
+  "total": zod.number(),
+  "provider": zod.string(),
+  "fallback": zod.boolean(),
+  "message": zod.string()
+})
+
+
+/**
  * @summary Get a job and its match details
  */
 export const GetJobParams = zod.object({

@@ -20,7 +20,7 @@ const tokens = (values: string[]) =>
 const clamp = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, Math.round(value)));
 
-function scoreJob(job: CatalogJob, input: JobSearchInput) {
+export function scoreJob(job: CatalogJob, input: JobSearchInput) {
   const searchTerms = tokens([
     input.query ?? "",
     ...(input.interests ?? []),
