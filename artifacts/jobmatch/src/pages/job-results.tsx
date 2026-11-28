@@ -86,11 +86,27 @@ export default function JobResults() {
     query: {
       queryKey: getSearchLiveJobsQueryKey(liveSearchParams),
       enabled: hasSavedSearch,
+      staleTime: 5 * 60 * 1000,
     },
   });
-  const showLiveJobs = Boolean(liveSearch.data && !liveSearch.data.fallback);
+
+const availableLiveJobs = liveSearch.data?.jobs ?? [];
+
+const filteredLiveJobs =
+  savedSearch.sourceFilterActive && savedSearch.selectedSources.length > 0
+    ? availableLiveJobs.filter((job) =>
+        savedSearch.selectedSources.includes(job.source)
+      )
+    : availableLiveJobs;
+
+const showLiveJobs = Boolean(
+  liveSearch.data &&
+  !liveSearch.data.fallback &&
+  availableLiveJobs.length > 0
+);
+
   const jobs = showLiveJobs
-    ? (liveSearch.data?.jobs ?? []).map((job) => ({
+    ? filteredLiveJobs.map((job) => ({
         id: job.id,
         title: job.title,
         company: job.company,
@@ -99,12 +115,14 @@ export default function JobResults() {
         skills: job.skills,
         matchPercentage: Math.round(job.matchScore),
         isLive: true,
+        sourceLabel: job.sourceLabel,
         sourceUrl: job.sourceUrl,
       }))
     : demoJobs.map((job) => ({
         ...job,
         matchPercentage: getMatchPercentage(job, inputs),
         isLive: false,
+	sourceLabel: 'Demo',
         sourceUrl: '',
       }));
 
@@ -134,7 +152,7 @@ export default function JobResults() {
               </h1>
               <p className="mt-4 max-w-xl text-sm leading-6 text-muted-foreground">
                 {showLiveJobs
-                  ? `${jobs.length} live openings ranked against your search.`
+                  ? `${jobs.length} live openings${savedSearch.sourceFilterActive ? ' from your selected sources' : ''} ranked against your search.`
                   : 'Five example roles ranked against the skills and interests you entered.'}
               </p>
             </div>
@@ -147,8 +165,19 @@ export default function JobResults() {
           </div>
         </section>
 
-        <section className="reveal reveal-delay-1 space-y-3" data-testid="section-demo-job-results">
-          {jobs.map((job, index) => (
+        {showLiveJobs && jobs.length === 0 ? (
+          <section className="reveal reveal-delay-1 rounded-2xl border border-border bg-card p-8 text-center shadow-sm" data-testid="empty-selected-job-sources">
+            <p className="font-serif text-2xl font-semibold tracking-[-.03em]">No openings from those sources</p>
+            <p className="mx-auto mt-3 max-w-lg text-sm leading-6 text-muted-foreground">
+              The live search returned openings, but none matched the source sites selected for this search.
+            </p>
+            <Link href="/" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground transition hover:-translate-y-0.5 hover:shadow-md">
+              Edit your sources <ArrowLeft className="size-4" />
+            </Link>
+          </section>
+        ) : (
+          <section className="reveal reveal-delay-1 space-y-3" data-testid="section-demo-job-results">
+            {jobs.map((job, index) => (
             <article
               key={job.id}
               className="group rounded-2xl border border-border bg-card p-5 shadow-[0_5px_18px_hsl(199_26%_17%/.035)] transition duration-300 hover:-translate-y-1 hover:border-primary/40 hover:shadow-md sm:p-6"
@@ -168,7 +197,7 @@ export default function JobResults() {
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                     <div>
                       <p className="mb-1 font-mono text-[10px] uppercase tracking-[.16em] text-muted-foreground">
-                        0{index + 1} · {job.isLive ? 'Live opening' : 'Demo Job'}
+                        0{index + 1} · {job.isLive ? `Live · ${job.sourceLabel}` : 'Demo Job'}
                       </p>
                       <h2
                         className="font-serif text-2xl font-semibold tracking-[-.03em] group-hover:text-primary"
@@ -207,7 +236,7 @@ export default function JobResults() {
                       <BriefcaseBusiness className="size-3.5" /> {job.workMode === 'onsite' ? 'On-site' : job.workMode}
                     </span>
                     <span className="inline-flex items-center gap-1.5">
-                      <Clock3 className="size-3.5" /> {job.isLive ? 'TheirStack listing' : 'Example opening'}
+                      <Clock3 className="size-3.5" /> {job.isLive ? `${job.sourceLabel} posting` : 'Example opening'}
                     </span>
                   </div>
 
@@ -240,15 +269,21 @@ export default function JobResults() {
                   </div>
                 </div>
                 {job.isLive ? (
-                  <a
-                    href={job.sourceUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:mt-1"
-                    data-testid={`button-view-job-${job.id}`}
-                  >
-                    View Job <ArrowUpRight className="size-4" />
-                  </a>
+                  job.sourceUrl ? (
+                    <a
+                      href={job.sourceUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:mt-1"
+                      data-testid={`button-view-job-${job.id}`}
+                    >
+                      View Job <ArrowUpRight className="size-4" />
+                    </a>
+                  ) : (
+                    <span className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-border px-4 py-3 text-sm font-semibold text-muted-foreground sm:mt-1">
+                      Posting link unavailable
+                    </span>
+                  )
                 ) : (
                   <Link
                     href={`/jobs/${job.id}`}
@@ -260,12 +295,13 @@ export default function JobResults() {
                 )}
               </div>
             </article>
-          ))}
-        </section>
+            ))}
+          </section>
+        )}
 
         <p className="reveal reveal-delay-2 mt-8 text-center text-xs leading-5 text-muted-foreground">
           {showLiveJobs
-            ? 'Live openings are sourced from TheirStack. Match percentages are directional estimates based on your search.'
+            ? 'Live openings and source labels come from TheirStack posting URLs. Match percentages are directional estimates based on your search.'
             : 'Demo Jobs are example listings for this first version. Match percentages are directional estimates based on your entered skills and interests.'}
         </p>
       </main>
@@ -274,18 +310,20 @@ export default function JobResults() {
 }
 
 function readSavedSearch() {
-  if (typeof window === 'undefined') return { skills: [] as string[], interests: [], role: '', location: '' };
+  if (typeof window === 'undefined') return { skills: [] as string[], interests: [], role: '', location: '', selectedSources: [] as string[], sourceFilterActive: false };
   try {
     const raw = window.sessionStorage.getItem('jobmatch-demo-search');
-    if (!raw) return { skills: [], interests: [], role: '', location: '' };
-    const parsed = JSON.parse(raw) as { skills?: unknown; interests?: unknown; role?: unknown; location?: unknown };
+    if (!raw) return { skills: [] as string[], interests: [], role: '', location: '', selectedSources: [] as string[], sourceFilterActive: false };
+    const parsed = JSON.parse(raw) as { skills?: unknown; interests?: unknown; role?: unknown; location?: unknown; selectedSources?: unknown; sourceFilterActive?: unknown };
     return {
       skills: Array.isArray(parsed.skills) ? parsed.skills.filter((value): value is string => typeof value === 'string') : [],
       interests: Array.isArray(parsed.interests) ? parsed.interests.filter((value): value is string => typeof value === 'string') : [],
       role: typeof parsed.role === 'string' ? parsed.role : '',
       location: typeof parsed.location === 'string' ? parsed.location : '',
+      selectedSources: Array.isArray(parsed.selectedSources) ? parsed.selectedSources.filter((value): value is string => typeof value === 'string') : [],
+      sourceFilterActive: parsed.sourceFilterActive === true,
     };
   } catch {
-    return { skills: [], interests: [], role: '', location: '' };
+    return { skills: [] as string[], interests: [], role: '', location: '', selectedSources: [] as string[], sourceFilterActive: false };
   }
 }

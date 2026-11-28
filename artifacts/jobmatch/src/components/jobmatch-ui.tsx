@@ -1,6 +1,6 @@
 import { ArrowUpRight, Check, ChevronDown, Clock3, MapPin, Sparkles, TrendingUp, X } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { Job, JobSource } from '@workspace/api-client-react';
+import type { Job } from '@workspace/api-client-react';
 import { Link } from 'wouter';
 
 export function BrandMark() {
@@ -29,10 +29,10 @@ export function AppHeader() {
   );
 }
 
-export function SourcePill({ source, selected, onClick }: { source: JobSource; selected: boolean; onClick: () => void }) {
+export function SourcePill({ source, selected, onClick }: { source: { id: string; label: string; color?: string; openingCount: number }; selected: boolean; onClick: () => void }) {
   return (
-    <button onClick={onClick} className={`flex items-center gap-2 rounded-full border px-3 py-2 text-sm transition-all ${selected ? 'border-foreground/30 bg-foreground text-background shadow-sm' : 'border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground'}`} data-testid={`button-source-${source.id}`}>
-      <span className="size-2 rounded-full" style={{ backgroundColor: source.color || '#e56b4b' }} />
+    <button type="button" aria-pressed={selected} onClick={onClick} className={`flex items-center gap-2 rounded-full border px-3 py-2 text-sm transition-all ${selected ? 'border-foreground/30 bg-foreground text-background shadow-sm' : 'border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground'}`} data-testid={`button-source-${source.id}`}>
+      <span className="size-2 rounded-full" style={{ backgroundColor: source.color || '#3e8e80' }} />
       <span>{source.label}</span>
       <span className={selected ? 'text-background/65' : 'text-muted-foreground/70'}>{source.openingCount.toLocaleString()}</span>
     </button>

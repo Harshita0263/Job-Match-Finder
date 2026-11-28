@@ -14,6 +14,12 @@ export async function searchJobData(
   params: JobDataSearchParams,
   fallbackJobs: readonly CatalogJob[],
 ): Promise<JobDataSearchOutcome> {
+  console.log("[JobMatch] Backend search called:", {
+  provider: jobDataConfig.provider,
+  configured: hasRemoteProviderConfig,
+  role: params.role,
+  location: params.location,
+});
   const fallbackProvider = new DemoFallbackJobDataProvider(fallbackJobs);
 
   if (!hasRemoteProviderConfig) {

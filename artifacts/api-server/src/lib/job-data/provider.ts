@@ -1,4 +1,3 @@
-import { ReplitConnectors } from "@replit/connectors-sdk";
 import type { CatalogJob, JobDataProvider, JobDataSearchParams } from "./types";
 import type { JobDataConfig } from "./config";
 
@@ -73,9 +72,82 @@ type TheirStackSearchResponse = {
   data?: TheirStackJob[];
 };
 
+const knownJobSources = [
+  {
+    id: "linkedin",
+    label: "LinkedIn",
+    matches: (host: string) => host === "linkedin.com" || host.endsWith(".linkedin.com"),
+  },
+  {
+    id: "indeed",
+    label: "Indeed",
+    matches: (host: string) => host.split(".").includes("indeed"),
+  },
+  {
+    id: "glassdoor",
+    label: "Glassdoor",
+    matches: (host: string) => host.split(".").includes("glassdoor"),
+  },
+  {
+    id: "naukri",
+    label: "Naukri",
+    matches: (host: string) => host === "naukri.com" || host.endsWith(".naukri.com"),
+  },
+  {
+    id: "wellfound",
+    label: "Wellfound",
+    matches: (host: string) =>
+      host === "wellfound.com" ||
+      host.endsWith(".wellfound.com") ||
+      host === "angel.co" ||
+      host.endsWith(".angel.co"),
+  },
+  {
+    id: "ziprecruiter",
+    label: "ZipRecruiter",
+    matches: (host: string) => host === "ziprecruiter.com" || host.endsWith(".ziprecruiter.com"),
+  },
+  {
+    id: "monster",
+    label: "Monster",
+    matches: (host: string) => host === "monster.com" || host.endsWith(".monster.com"),
+  },
+  {
+    id: "greenhouse",
+    label: "Greenhouse",
+    matches: (host: string) => host === "greenhouse.io" || host.endsWith(".greenhouse.io"),
+  },
+  {
+    id: "lever",
+    label: "Lever",
+    matches: (host: string) => host === "lever.co" || host.endsWith(".lever.co"),
+  },
+  {
+    id: "ashby",
+    label: "Ashby",
+    matches: (host: string) => host === "ashbyhq.com" || host.endsWith(".ashbyhq.com"),
+  },
+] as const;
+
+function getJobSource(sourceUrl: string) {
+  if (!sourceUrl) return { source: "source-not-listed", sourceLabel: "Source not listed" };
+
+  try {
+    const hostname = new URL(sourceUrl).hostname.toLowerCase().replace(/^www\./, "");
+    const knownSource = knownJobSources.find((candidate) => candidate.matches(hostname));
+    return knownSource
+      ? { source: knownSource.id, sourceLabel: knownSource.label }
+      : { source: hostname, sourceLabel: hostname };
+  } catch {
+    return { source: "source-not-listed", sourceLabel: "Source not listed" };
+  }
+}
+
 function toCatalogJob(job: TheirStackJob): CatalogJob {
   const company = job.company || job.company_object?.name || "Company";
   const title = job.job_title || "Job opening";
+  const sourceUrl = job.url || job.final_url || job.source_url || "";
+  const source = getJobSource(sourceUrl);
   const skills = (job.technology_slugs?.length
     ? job.technology_slugs
     : job.keyword_slugs ?? []
@@ -95,9 +167,9 @@ function toCatalogJob(job: TheirStackJob): CatalogJob {
     salaryMin: job.min_annual_salary ?? 0,
     salaryMax: job.max_annual_salary ?? job.min_annual_salary ?? 0,
     salaryCurrency: job.salary_currency || "USD",
-    source: "theirstack",
-    sourceLabel: "TheirStack",
-    sourceUrl: job.url || job.final_url || job.source_url || "",
+    source: source.source,
+    sourceLabel: source.sourceLabel,
+    sourceUrl,
     postedDaysAgo: toPostedDaysAgo(job.date_posted),
     employmentType: toEmploymentType(job.employment_statuses?.[0]),
     description: job.description || title,
@@ -142,16 +214,33 @@ export class ConfiguredJobDataProvider implements JobDataProvider {
 
   async search(params: JobDataSearchParams): Promise<CatalogJob[]> {
     if (this.config.provider !== "theirstack") {
-      throw new Error(`Unsupported job-data provider: ${this.config.provider}`);
+      throw new Error(
+        `Unsupported job-data provider: ${this.config.provider}`,
+      );
     }
 
-    const connectors = new ReplitConnectors();
-    const response = await connectors.proxy("theirstack", "/v1/jobs/search", {
+  const apiKey = process.env.THEIRSTACK_API_KEY;
+
+  if (!apiKey) {
+    throw new Error(
+      "THEIRSTACK_API_KEY is missing from environment variables",
+    );
+  }
+
+  const response = await fetch(
+    "https://api.theirstack.com/v1/jobs/search",
+    {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
       body: JSON.stringify({
         job_title_or: params.role ? [params.role] : [],
-        job_location_pattern_or: params.location ? [params.location] : [],
+        job_location_pattern_or: params.location
+          ? [params.location]
+          : [],
         employment_statuses_or: params.jobType
           ? [params.jobType.replace("-", "_")]
           : [],
@@ -160,16 +249,20 @@ export class ConfiguredJobDataProvider implements JobDataProvider {
         page: 0,
         order_by: [{ field: "date_posted", desc: true }],
       }),
-    });
+    },
+  );
 
-    if (!response.ok) {
-      const errorBody = await response.text();
-      throw new Error(
-        `TheirStack request failed with ${response.status}: ${errorBody.slice(0, 240)}`,
-      );
-    }
+  if (!response.ok) {
+    const errorBody = await response.text();
 
-    const payload = (await response.json()) as TheirStackSearchResponse;
-    return (payload.data ?? []).map(toCatalogJob);
+    throw new Error(
+      `TheirStack request failed with ${response.status}: ${errorBody.slice(0, 240)}`,
+    );
+  }
+
+    const payload =
+    (await response.json()) as TheirStackSearchResponse;
+
+  return (payload.data ?? []).map(toCatalogJob);
   }
 }

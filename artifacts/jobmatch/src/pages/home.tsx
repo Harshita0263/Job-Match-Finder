@@ -1,7 +1,7 @@
-import { type FormEvent, useEffect, useMemo, useState } from 'react';
+import { type FormEvent, useMemo, useState } from 'react';
 import { ArrowRight, MapPin, Search, SlidersHorizontal } from 'lucide-react';
-import { useListJobSources, getListJobSourcesQueryKey } from '@workspace/api-client-react';
-import type { JobSearchInput, JobSource } from '@workspace/api-client-react';
+import { getSearchLiveJobsQueryKey, useSearchLiveJobs } from '@workspace/api-client-react';
+import type { Job, JobSearchInput, JobSource } from '@workspace/api-client-react';
 import { AppHeader, SelectField, SourcePill } from '@/components/jobmatch-ui';
 import { useLocation } from 'wouter';
 
@@ -12,12 +12,30 @@ export default function Home() {
   const [interestText, setInterestText] = useState('');
   const [skillText, setSkillText] = useState('');
   const [, navigate] = useLocation();
-  const sourceQuery = useListJobSources({ query: { queryKey: getListJobSourcesQueryKey() } });
-  const sources = useMemo<JobSource[]>(() => sourceQuery.data ?? [], [sourceQuery.data]);
+  const liveSearchParams = {
+    role: form.query?.trim() || undefined,
+    location: form.location?.trim() || undefined,
+  };
+  const sourceSearch = useSearchLiveJobs(liveSearchParams, {
+    query: {
+      queryKey: getSearchLiveJobsQueryKey(liveSearchParams),
+      enabled: false,
+      staleTime: 5 * 60 * 1000,
+    },
+  });
+  const sources = useMemo(
+    () => getLiveSources(sourceSearch.data?.fallback ? [] : sourceSearch.data?.jobs ?? []),
+    [sourceSearch.data],
+  );
+  const hasSearchCriteria = Boolean(
+    form.query?.trim() || form.location?.trim() || interestText.trim() || skillText.trim(),
+  );
 
-  useEffect(() => {
-    if (sources.length && !form.sources?.length) setForm((current) => ({ ...current, sources: sources.map((source) => source.id) }));
-  }, [sources, form.sources?.length]);
+  const discoverSources = async () => {
+    const result = await sourceSearch.refetch();
+    const liveSources = getLiveSources(result.data?.fallback ? [] : result.data?.jobs ?? []);
+    setForm((current) => ({ ...current, sources: liveSources.map((source) => source.id) }));
+  };
 
   const update = <K extends keyof JobSearchInput>(key: K, value: JobSearchInput[K]) => setForm((current) => ({ ...current, [key]: value }));
   const submit = (event: FormEvent) => {
@@ -28,6 +46,8 @@ export default function Home() {
       interests: payload.interests ?? [],
       role: payload.query ?? '',
       location: payload.location ?? '',
+      selectedSources: payload.sources ?? [],
+      sourceFilterActive: Boolean(sourceSearch.data && !sourceSearch.data.fallback),
     }));
     navigate('/job-results');
   };
@@ -52,11 +72,71 @@ export default function Home() {
             <label className="block"><span className="mb-2 block text-xs font-bold uppercase tracking-[.12em] text-muted-foreground">Years of experience</span><input type="number" min="0" max="50" value={form.experienceYears ?? 0} onChange={(event) => update('experienceYears', Number(event.target.value))} className="w-full rounded-xl border border-input bg-background px-3.5 py-3.5 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15" data-testid="input-experience-years" /></label>
             <label className="block"><span className="mb-2 block text-xs font-bold uppercase tracking-[.12em] text-muted-foreground">Minimum salary</span><span className="relative block"><span className="absolute left-3.5 top-3.5 text-sm text-muted-foreground">$</span><input type="number" min="0" step="1000" value={form.minSalary ?? ''} onChange={(event) => update('minSalary', event.target.value ? Number(event.target.value) : undefined)} placeholder="Any salary" className="w-full rounded-xl border border-input bg-background py-3.5 pl-8 pr-3.5 text-sm outline-none transition placeholder:text-muted-foreground/70 focus:border-primary focus:ring-2 focus:ring-primary/15" data-testid="input-minimum-salary" /></span></label>
           </div>
-           <div className="mt-6 flex flex-col gap-4 border-t border-border pt-5 sm:flex-row sm:items-end sm:justify-between"><div className="min-w-0"><div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[.12em] text-muted-foreground"><SlidersHorizontal className="size-3.5" /> Search across</div><div className="flex flex-wrap gap-2">{sourceQuery.isLoading ? <span className="text-sm text-muted-foreground">Loading sources…</span> : sources.map((source) => <SourcePill key={source.id} source={source} selected={form.sources?.includes(source.id) ?? false} onClick={() => update('sources', form.sources?.includes(source.id) ? form.sources.filter((id) => id !== source.id) : [...(form.sources ?? []), source.id])} />)}</div></div><button type="submit" className="inline-flex shrink-0 items-center justify-center gap-3 rounded-xl bg-primary px-6 py-3.5 text-sm font-bold text-primary-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-md" data-testid="button-search-jobs">Find my matches<ArrowRight className="size-4" /></button></div>
+            <div className="mt-6 flex flex-col gap-4 border-t border-border pt-5 sm:flex-row sm:items-end sm:justify-between">
+              <div className="min-w-0">
+                <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[.12em] text-muted-foreground"><SlidersHorizontal className="size-3.5" /> Search across</div>
+                  <button
+                    type="button"
+                    onClick={discoverSources}
+                    disabled={!hasSearchCriteria || sourceSearch.isFetching}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/5 px-2.5 py-1 text-[11px] font-semibold text-primary transition hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50"
+                    data-testid="button-discover-job-sources"
+                  >
+                    <Search className="size-3" />
+                    {sourceSearch.isFetching ? 'Checking live sources…' : sources.length ? 'Refresh sources' : 'Find live sources'}
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {sources.map((source) => (
+                    <SourcePill
+                      key={source.id}
+                      source={source}
+                      selected={form.sources?.includes(source.id) ?? false}
+                      onClick={() => update('sources', form.sources?.includes(source.id) ? form.sources.filter((id) => id !== source.id) : [...(form.sources ?? []), source.id])}
+                    />
+                  ))}
+                </div>
+                <p className="mt-2 text-xs leading-5 text-muted-foreground" aria-live="polite">
+                  {sourceSearch.isFetching
+                    ? 'Checking current openings for their original posting sites…'
+                    : sourceSearch.isError
+                      ? 'Live sources could not be loaded. Try again, or continue with all sources.'
+                      : sourceSearch.data?.fallback
+                        ? 'Live source details are unavailable right now. Your search will use Demo Jobs if live results are unavailable.'
+                        : sourceSearch.data && !sources.length
+                          ? 'No live source details were returned for this search. All live results remain available.'
+                          : sources.length
+                            ? `${sources.length} source${sources.length === 1 ? '' : 's'} found in current live results. Selected sources will be used on the results page.`
+                            : 'Add a role, location, interest, or skill, then find the live source sites available for that search.'}
+                </p>
+              </div>
+              <button type="submit" className="inline-flex shrink-0 items-center justify-center gap-3 rounded-xl bg-primary px-6 py-3.5 text-sm font-bold text-primary-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-md" data-testid="button-search-jobs">Find my matches<ArrowRight className="size-4" /></button>
+            </div>
         </form>
 
          <section className="reveal reveal-delay-2 grid gap-4 py-16 md:grid-cols-3"><div className="md:col-span-2 rounded-2xl border border-border bg-card p-7 sm:p-9"><p className="font-mono text-[10px] uppercase tracking-[.18em] text-primary">Start with the why</p><h2 className="mt-3 max-w-lg font-serif text-3xl font-semibold leading-tight tracking-[-.04em]">The right role is more than a title.</h2><p className="mt-4 max-w-xl text-sm leading-6 text-muted-foreground">JobMatch looks at the details that make work feel like yours — then shows you what’s strong, what’s missing, and what’s worth a conversation.</p><div className="mt-7 flex flex-wrap gap-2"><span className="rounded-full bg-secondary px-3 py-2 text-xs text-secondary-foreground">Interests matter</span><span className="rounded-full bg-accent/50 px-3 py-2 text-xs text-accent-foreground">Context matters</span><span className="rounded-full bg-secondary px-3 py-2 text-xs text-secondary-foreground">You decide</span></div></div><div className="rounded-2xl bg-[#3e8e80] p-7 text-[#f6f1e7]"><p className="font-mono text-[10px] uppercase tracking-[.18em] text-[#d9e7d9]">A useful promise</p><p className="mt-12 font-serif text-2xl leading-tight">No black-box scores. Just a clearer next step.</p></div></section>
       </main>
     </div>
+  );
+}
+
+function getLiveSources(jobs: Job[]): JobSource[] {
+  const sources = new Map<string, JobSource>();
+  for (const job of jobs) {
+    const source = sources.get(job.source);
+    if (source) {
+      source.openingCount += 1;
+    } else {
+      sources.set(job.source, {
+        id: job.source,
+        label: job.sourceLabel,
+        color: '#3e8e80',
+        openingCount: 1,
+      });
+    }
+  }
+  return [...sources.values()].sort(
+    (left, right) => right.openingCount - left.openingCount || left.label.localeCompare(right.label),
   );
 }
